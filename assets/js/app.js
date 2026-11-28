@@ -51,18 +51,65 @@ document.addEventListener('DOMContentLoaded', () => {
     search.addEventListener('input', applyFilter);
   }
 
-  // Demo forms
+    // ALL MARKET - Real Registration
   document.querySelectorAll('[data-demo-form]').forEach(form => {
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
 
-      alert(
-        'Ini masih prototype ALL MARKET. ' +
-        'Login dan database belum diaktifkan.'
-      );
+      const inputs = [...form.querySelectorAll('input')];
+
+      if (inputs.length !== 3) {
+        alert('Login akan kita aktifkan setelah pendaftaran.');
+        return;
+      }
+
+      const [name, email, password] = inputs;
+      const button = form.querySelector('button');
+
+      try {
+        button.disabled = true;
+        button.textContent = 'Creating account...';
+
+        let attempts = 0;
+        while (!window.supabaseClient && attempts < 50) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          attempts++;
+        }
+
+        if (!window.supabaseClient) {
+          throw new Error('Koneksi database belum siap.');
+        }
+
+        const { data, error } =
+          await window.supabaseClient.auth.signUp({
+            email: email.value.trim(),
+            password: password.value,
+            options: {
+              data: {
+                display_name: name.value.trim()
+              },
+              emailRedirectTo: window.location.origin + '/login.html'
+            }
+          });
+
+        if (error) throw error;
+
+        alert(
+          data.session
+            ? 'Akun berhasil dibuat!'
+            : 'Pendaftaran berhasil! Silakan cek email untuk verifikasi.'
+        );
+
+        form.reset();
+
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Create account';
+      }
     });
   });
-});
 // ALL MARKET - Supabase Connection
 (async () => {
   const SUPABASE_URL = 'https://znuavrwwqkdsqfelgokg.supabase.co';
