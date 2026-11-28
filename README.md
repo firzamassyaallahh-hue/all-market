@@ -21,3 +21,4 @@ Buka `index.html` di browser atau deploy folder ini ke Vercel.
 6. Pastikan transaksi, kategori, dan moderasi mengikuti aturan platform serta perlindungan pengguna.
 
 Owner email rencana: `firzamassyaallahh@gmail.com`. Role Owner harus diberikan dan diverifikasi dari sisi server/database, bukan dengan pengecekan email di JavaScript.
+Deployment setup ALL MARKET.
