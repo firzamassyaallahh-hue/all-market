@@ -63,3 +63,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+// ALL MARKET - Supabase Connection
+(async () => {
+  const SUPABASE_URL = 'https://znuavrwwqkdsqfelgokg.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_OgoWASHf7oOiCUrU_geozA_FvABbyom';
+
+  try {
+    const { createClient } = await import(
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+    );
+
+    window.supabaseClient = createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    console.log('ALL MARKET: Supabase connected!');
+  } catch (error) {
+    console.error('Supabase connection failed:', error);
+  }
+})();
