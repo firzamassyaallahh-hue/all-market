@@ -51,54 +51,60 @@ document.addEventListener('DOMContentLoaded', () => {
     search.addEventListener('input', applyFilter);
   }
 
-    // ALL MARKET - Real Registration
+  // ALL MARKET - Supabase Connection
+  const supabaseReady = import(
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+  ).then(({ createClient }) => {
+    window.supabaseClient = createClient(
+      'https://znuavrwwqkdsqfelgokg.supabase.co',
+      'sb_publishable_OgoWASHf7oOiCUrU_geozA_FvABbyom'
+    );
+
+    return window.supabaseClient;
+  });
+
+  // Registration and Login
   document.querySelectorAll('[data-demo-form]').forEach(form => {
     form.addEventListener('submit', async event => {
       event.preventDefault();
 
       const inputs = [...form.querySelectorAll('input')];
-
-      if (inputs.length !== 3) {
-        alert('Login akan kita aktifkan setelah pendaftaran.');
-        return;
-      }
-
-      const [name, email, password] = inputs;
       const button = form.querySelector('button');
 
       try {
         button.disabled = true;
-        button.textContent = 'Creating account...';
+        const supabase = await supabaseReady;
 
-        let attempts = 0;
-        while (!window.supabaseClient && attempts < 50) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-          attempts++;
-        }
+        if (inputs.length === 3) {
+          const [name, email, password] = inputs;
 
-        if (!window.supabaseClient) {
-          throw new Error('Koneksi database belum siap.');
-        }
-
-        const { data, error } =
-          await window.supabaseClient.auth.signUp({
+          const { error } = await supabase.auth.signUp({
             email: email.value.trim(),
             password: password.value,
             options: {
-              data: {
-                display_name: name.value.trim()
-              },
+              data: { display_name: name.value.trim() },
               emailRedirectTo: window.location.origin + '/login.html'
             }
           });
 
-        if (error) throw error;
+          if (error) throw error;
 
-        alert(
-          data.session
-            ? 'Akun berhasil dibuat!'
-            : 'Pendaftaran berhasil! Silakan cek email untuk verifikasi.'
-        );
+          alert('Pendaftaran berhasil! Periksa email untuk verifikasi.');
+        } else if (inputs.length === 2) {
+          const [email, password] = inputs;
+
+          const { error } = await supabase.auth.signInWithPassword({
+            email: email.value.trim(),
+            password: password.value
+          });
+
+          if (error) throw error;
+
+          alert('Login berhasil!');
+          window.location.href = 'marketplace.html';
+        } else {
+          throw new Error('Form tidak dikenali.');
+        }
 
         form.reset();
 
@@ -106,27 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
         alert(error.message);
       } finally {
         button.disabled = false;
-        button.textContent = 'Create account';
       }
     });
   });
-// ALL MARKET - Supabase Connection
-(async () => {
-  const SUPABASE_URL = 'https://znuavrwwqkdsqfelgokg.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_OgoWASHf7oOiCUrU_geozA_FvABbyom';
-
-  try {
-    const { createClient } = await import(
-      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
-    );
-
-    window.supabaseClient = createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
-
-    console.log('ALL MARKET: Supabase connected!');
-  } catch (error) {
-    console.error('Supabase connection failed:', error);
-  }
-})();
+});
