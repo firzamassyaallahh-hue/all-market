@@ -1,1 +1,164 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Owner Center — ALL MARKET</title><link rel="stylesheet" href="assets/css/style.css"></head><body><header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">A</span> ALL MARKET</a><a class="text-link" href="index.html">← Home</a></header><main class="wrap page narrow"><span class="eyebrow">PRIVATE ADMINISTRATION</span><h1>Owner Center <span class="crown">♛</span></h1><section class="form-card"><div class="callout">🔒 Area khusus Owner. Akses harus diverifikasi oleh backend, bukan hanya berdasarkan tampilan atau email di browser.</div><h3>Management dashboard</h3><div class="owner-grid"><div><b>Members</b><small>User management</small></div><div><b>Admins</b><small>Role permissions</small></div><div><b>Moderation</b><small>Reports & listings</small></div><div><b>Settings</b><small>Platform controls</small></div></div><a class="btn btn-primary full" href="login.html">Log in as verified Owner</a><small class="notice">Owner account yang direncanakan: firzamassyaallahh@gmail.com. Hak Owner akan diberikan secara aman di database saat setup backend.</small></section></main><script src="assets/js/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Owner Center — ALL MARKET</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .owner-page { max-width: 1050px; margin: 55px auto; padding: 20px; }
+    .owner-hero {
+      padding: 35px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #071b3c, #1265d8);
+      color: white;
+      margin-bottom: 25px;
+    }
+    .owner-hero h1 { margin: 10px 0; }
+    .owner-label { font-size: 12px; letter-spacing: 2px; opacity: .8; }
+    .owner-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+    .owner-card {
+      background: white;
+      border: 1px solid #e5eaf2;
+      border-radius: 18px;
+      padding: 24px;
+      color: #10213d;
+    }
+    .owner-card h3 { margin-top: 0; }
+    .owner-card p { color: #64748b; }
+    .owner-status { color: #087b49; font-weight: bold; }
+    .owner-hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">A</span> ALL MARKET
+  </a>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="marketplace.html">Marketplace</a>
+    <a href="global-chat.html">Global Chat</a>
+  </nav>
+  <div class="top-actions">
+    <a class="btn btn-outline" href="profile.html">My Profile</a>
+  </div>
+  <button class="menu-toggle">☰</button>
+</header>
+
+<main class="owner-page owner-hidden" id="owner-content">
+  <section class="owner-hero">
+    <div class="owner-label">ALL MARKET · CONTROL PANEL</div>
+    <h1>♛ Owner Center</h1>
+    <p>Welcome back, Owner. Manage your marketplace from one place.</p>
+    <div class="owner-status">● Owner access verified</div>
+  </section>
+
+  <div class="owner-grid">
+    <section class="owner-card">
+      <h3>👤 Account</h3>
+      <p id="owner-email">Loading account...</p>
+      <small>Owner account</small>
+    </section>
+
+    <section class="owner-card">
+      <h3>🛍️ Marketplace</h3>
+      <p>Manage and monitor marketplace listings.</p>
+      <a href="marketplace.html">Open Marketplace →</a>
+    </section>
+
+    <section class="owner-card">
+      <h3>💬 Global Chat</h3>
+      <p>Visit the community conversation area.</p>
+      <a href="global-chat.html">Open Global Chat →</a>
+    </section>
+
+    <section class="owner-card">
+      <h3>⚙️ Owner Settings</h3>
+      <p>Owner dashboard foundation is ready.</p>
+      <span class="owner-status">Access active</span>
+    </section>
+  </div>
+
+  <p style="margin-top:25px">
+    <button class="btn btn-outline" id="logout-button">Log out</button>
+  </p>
+</main>
+
+<main class="owner-page" id="owner-loading">
+  <h2>Verifying owner access...</h2>
+  <p>Please wait.</p>
+</main>
+
+<script src="assets/js/app.js"></script>
+<script>
+(async function () {
+  const loading = document.getElementById('owner-loading');
+  const content = document.getElementById('owner-content');
+
+  try {
+    let supabase;
+
+    for (let i = 0; i < 100; i++) {
+      if (window.supabaseClient) {
+        supabase = window.supabaseClient;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+
+    if (!supabase) throw new Error('Supabase connection failed.');
+
+    const { data: { user }, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !user) {
+      window.location.replace('login.html');
+      return;
+    }
+
+    const { data: roleData, error: roleError } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (roleError) throw roleError;
+
+    if (roleData?.role !== 'owner') {
+      alert('Access denied. Owner only.');
+      window.location.replace('marketplace.html');
+      return;
+    }
+
+    document.getElementById('owner-email').textContent = user.email;
+    loading.classList.add('owner-hidden');
+    content.classList.remove('owner-hidden');
+
+  } catch (error) {
+    loading.innerHTML =
+      '<h2>Unable to verify access</h2><p></p><a href="marketplace.html">Back to Marketplace</a>';
+    loading.querySelector('p').textContent = error.message;
+  }
+
+  document.getElementById('logout-button').addEventListener('click', async () => {
+    const { error } = await window.supabaseClient.auth.signOut();
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    window.location.replace('login.html');
+  });
+})();
+</script>
+
+</body>
+</html>
