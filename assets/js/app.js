@@ -116,6 +116,61 @@ if (confirm('Ingin membuka Gmail sekarang?')) {
       }
     });
   });
+  // Sell listing handler
+  const sellForm = document.querySelector('#sellForm');
+
+  if (sellForm) {
+    sellForm.addEventListener('submit', async event => {
+      event.preventDefault();
+
+      const button = sellForm.querySelector('button');
+
+      try {
+        button.disabled = true;
+
+        const supabase = await supabaseReady;
+
+        const { data: { user }, error: authError } =
+          await supabase.auth.getUser();
+
+        if (authError) throw authError;
+
+        if (!user) {
+          alert('Silakan masuk ke akun ALL MARKET terlebih dahulu.');
+          window.location.href = 'login.html';
+          return;
+        }
+
+        const fields = sellForm.querySelectorAll('input, select, textarea');
+
+        const title = fields[0].value.trim();
+        const category = fields[1].value;
+        const description = fields[2].value.trim();
+        const price = fields[3].value.trim();
+
+        const { error } = await supabase.from('listings').insert({
+          user_id: user.id,
+          seller_id: user.id,
+          title,
+          category,
+          description: description + '\nHarga: ' + price,
+          name: user.user_metadata?.display_name || user.email,
+          status: 'active',
+          currency: 'IDR'
+        });
+
+        if (error) throw error;
+
+        alert('Listing berhasil dipublikasikan!');
+        sellForm.reset();
+        window.location.href = 'marketplace.html';
+
+      } catch (error) {
+        alert('Listing belum berhasil dipublikasikan: ' + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
 
   // Owner Center access
   async function setupOwnerAccess() {
