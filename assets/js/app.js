@@ -81,7 +81,15 @@ document.addEventListener('DOMContentLoaded', () => {
           });
 
           if (error) throw error;
-          alert('Pendaftaran berhasil! Periksa email untuk verifikasi.');
+          alert(
+  'Akun ALL MARKET berhasil dibuat!\n\n' +
+  'Silakan buka Gmail Anda dan cari email verifikasi dari ALL MARKET.\n\n' +
+  'Klik tombol verifikasi di email tersebut agar akun Anda aktif.'
+);
+
+if (confirm('Ingin membuka Gmail sekarang?')) {
+  window.open('https://mail.google.com/', '_blank');
+}
 
         } else if (inputs.length === 2) {
           const [email, password] = inputs;
