@@ -24,25 +24,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const category = card.dataset.category || 'Other';
       const text = card.innerText.toLowerCase();
 
-      const matchesCategory =
-        active === 'All' || active === category;
-
+      const matchesCategory = active === 'All' || active === category;
       const matchesSearch = text.includes(query);
 
-      card.classList.toggle(
-        'hidden',
-        !(matchesCategory && matchesSearch)
-      );
+      card.classList.toggle('hidden', !(matchesCategory && matchesSearch));
     });
   }
 
   filters.forEach(button => {
     button.addEventListener('click', () => {
       filters.forEach(item => item.classList.remove('active'));
-
       button.classList.add('active');
       active = button.dataset.filter;
-
       applyFilter();
     });
   });
@@ -51,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     search.addEventListener('input', applyFilter);
   }
 
-  // ALL MARKET - Supabase Connection
+  // Supabase connection
   const supabaseReady = import(
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
   ).then(({ createClient }) => {
@@ -63,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return window.supabaseClient;
   });
 
-  // Registration and Login
+  // Login and registration
   document.querySelectorAll('[data-demo-form]').forEach(form => {
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -88,8 +81,8 @@ document.addEventListener('DOMContentLoaded', () => {
           });
 
           if (error) throw error;
-
           alert('Pendaftaran berhasil! Periksa email untuk verifikasi.');
+
         } else if (inputs.length === 2) {
           const [email, password] = inputs;
 
@@ -115,4 +108,43 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   });
+
+  // Owner Center access
+  async function setupOwnerAccess() {
+    const supabase = await supabaseReady;
+
+    const { data: { user }, error: authError } =
+      await supabase.auth.getUser();
+
+    if (authError || !user) return;
+
+    const { data: roleData, error: roleError } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (roleError) {
+      console.error('Role check failed:', roleError.message);
+      return;
+    }
+
+    if (roleData?.role !== 'owner') return;
+
+    const actions = document.querySelector('.top-actions');
+
+    if (actions && !document.querySelector('#owner-center-link')) {
+      const link = document.createElement('a');
+      link.id = 'owner-center-link';
+      link.className = 'btn btn-outline';
+      link.href = 'owner.html';
+      link.textContent = '♛ Owner Center';
+      actions.prepend(link);
+    }
+  }
+
+  setupOwnerAccess().catch(error => {
+    console.error('Owner access error:', error);
+  });
 });
+      
