@@ -1,1 +1,197 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Global Chat — ALL MARKET</title><link rel="stylesheet" href="assets/css/style.css"></head><body><header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">A</span> ALL MARKET</a><nav><a href="index.html">Home</a><a href="marketplace.html">Marketplace</a><a class="active" href="global-chat.html">Global Chat</a></nav><div class="top-actions"><a class="btn btn-outline" href="login.html">Log in</a></div></header><main class="wrap page"><span class="eyebrow">ONE WORLD. ONE CONVERSATION.</span><h1>Global Chat</h1><p class="muted">Ruang obrolan komunitas lintas bahasa.</p><section class="chat-placeholder"><div class="chat-top"><div><b>🌐 ALL MARKET Community</b><small>Global room · Translation-ready concept</small></div><span class="online-pill">● Community space</span></div><div class="chat-empty"><div class="empty-icon">✦</div><h3>Your global conversation starts here.</h3><p>Chat realtime, identitas pengguna, moderasi, dan terjemahan otomatis akan diaktifkan setelah backend siap.</p><a class="btn btn-primary" href="login.html">Log in to continue</a></div><div class="chat-compose"><input disabled placeholder="Log in to send a message..."><button class="btn btn-primary" disabled>Send</button></div></section></main><script src="assets/js/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Global Chat — ALL MARKET</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f7fc; }
+    .gc-app {
+      width: 100%; height: calc(100dvh - 70px);
+      min-height: 500px; display: flex; flex-direction: column;
+      background: white; overflow: hidden;
+    }
+    .gc-head {
+      padding: 16px; background: #07152f; color: white;
+      display: flex; justify-content: space-between;
+      align-items: center; gap: 10px;
+    }
+    .gc-head small { display: block; color: #a9c4ef; margin-top: 4px; }
+    .gc-status { font-size: 12px; color: #70e6ae; }
+    .gc-messages {
+      flex: 1; overflow-y: auto; padding: 18px;
+      display: flex; flex-direction: column; gap: 13px;
+      background: #f5f8fd;
+    }
+    .gc-message {
+      max-width: 85%; align-self: flex-start;
+      background: white; padding: 11px 13px;
+      border-radius: 13px; box-shadow: 0 2px 8px #10264b10;
+      overflow-wrap: anywhere;
+    }
+    .gc-message.mine {
+      align-self: flex-end; background: #e6f0ff;
+    }
+    .gc-meta { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; }
+    .gc-name { font-size: 13px; font-weight: 800; color: #15294b; }
+    .gc-role {
+      font-size: 10px; font-weight: 900; padding: 3px 7px;
+      border-radius: 20px; letter-spacing: .5px;
+    }
+    .gc-owner {
+      color: #ffe58a; background: #493600;
+      border: 1px solid #e9b928;
+      text-shadow: 0 0 7px #ffca28;
+    }
+    .gc-member { color: #d8eaff; background: #0754ad; }
+    .gc-admin { color: #e6d9ff; background: #5930a8; }
+    .gc-content { font-size: 14px; color: #1b2d49; line-height: 1.5; white-space: pre-wrap; }
+    .gc-time { font-size: 10px; color: #8290a5; margin-top: 6px; text-align: right; }
+    .gc-compose {
+      display: flex; gap: 9px; padding: 12px;
+      border-top: 1px solid #e6ebf3; background: white;
+    }
+    .gc-compose input {
+      flex: 1; min-width: 0; border: 1px solid #dce4f0;
+      border-radius: 25px; padding: 12px 15px; outline: none;
+    }
+    .gc-compose button {
+      border: 0; border-radius: 25px; padding: 0 20px;
+      background: #1263d6; color: white; font-weight: 800;
+    }
+    .gc-info { padding: 10px 14px; font-size: 12px; color: #64748b; text-align: center; }
+    @media (max-width: 600px) {
+      body { background: white; }
+      .topbar { display: none !important; }
+      .gc-app { height: 100dvh; min-height: 0; }
+      main.wrap.page { padding: 0 !important; margin: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="gc-app">
+    <header class="gc-head">
+      <div>
+        <b>🌐 ALL MARKET Community</b>
+        <small>Global Chat · Worldwide</small>
+      </div>
+      <span class="gc-status">● Community</span>
+    </header>
+
+    <div class="gc-info" id="gcInfo">Menghubungkan ke Global Chat...</div>
+    <section class="gc-messages" id="gcMessages"></section>
+
+    <form class="gc-compose" id="gcForm">
+      <input id="gcInput" maxlength="1000" placeholder="Tulis pesan..." autocomplete="off">
+      <button type="submit">Kirim</button>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    (async function () {
+      const db = window.supabaseClient;
+      const messages = document.getElementById('gcMessages');
+      const form = document.getElementById('gcForm');
+      const input = document.getElementById('gcInput');
+      const info = document.getElementById('gcInfo');
+
+      if (!db) {
+        info.textContent = 'Koneksi Supabase tidak ditemukan.';
+        return;
+      }
+
+      let currentUser = null;
+
+      const { data: authData } = await db.auth.getUser();
+      currentUser = authData?.user || null;
+
+      if (!currentUser) {
+        info.textContent = 'Login terlebih dahulu untuk membaca dan mengirim pesan.';
+        input.disabled = true;
+        form.querySelector('button').disabled = true;
+        return;
+      }
+
+      info.textContent = 'Terhubung sebagai pengguna login.';
+
+      function escapeHTML(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;',
+          '"': '&quot;', "'": '&#39;'
+        })[char]);
+      }
+
+      function renderMessage(msg) {
+        const item = document.createElement('article');
+        const role = ['owner', 'admin', 'member'].includes(msg.role)
+          ? msg.role : 'member';
+        const roleLabel = role.toUpperCase();
+
+        item.className = 'gc-message' +
+          (msg.user_id === currentUser.id ? ' mine' : '');
+
+        item.innerHTML = `
+          <div class="gc-meta">
+            <span class="gc-name">${escapeHTML(msg.username || 'Member')}</span>
+            <span class="gc-role gc-${role}">${roleLabel}</span>
+          </div>
+          <div class="gc-content">${escapeHTML(msg.content)}</div>
+          <div class="gc-time">${new Date(msg.created_at).toLocaleString('id-ID')}</div>
+        `;
+        messages.appendChild(item);
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      const { data, error } = await db
+        .from('chat_messages')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .limit(100);
+
+      if (error) {
+        info.textContent = 'Gagal memuat pesan: ' + error.message;
+        return;
+      }
+
+      (data || []).forEach(renderMessage);
+
+      db.channel('global-chat-room')
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'chat_messages'
+        }, payload => renderMessage(payload.new))
+        .subscribe();
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (!content) return;
+
+        input.disabled = true;
+        const { error: sendError } = await db
+          .from('chat_messages')
+          .insert({
+            user_id: currentUser.id,
+            content
+          });
+
+        input.disabled = false;
+
+        if (sendError) {
+          info.textContent = 'Pesan gagal dikirim: ' + sendError.message;
+        } else {
+          input.value = '';
+          info.textContent = 'Pesan berhasil dikirim.';
+        }
+        input.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
