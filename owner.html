@@ -154,7 +154,31 @@
       <p class="member-empty">Loading member data...</p>
     </div>
   </section>
+<section class="owner-card" style="margin-top:25px">
+  <h2>Admin Management</h2>
+  <p>Kelola akses Admin dan Member.</p>
 
+  <input
+    type="text"
+    id="admin-user-id"
+    placeholder="Masukkan User ID"
+    style="width:100%;padding:12px;margin:12px 0"
+  >
+
+  <select
+    id="admin-role"
+    style="width:100%;padding:12px;margin-bottom:12px"
+  >
+    <option value="admin">Jadikan Admin</option>
+    <option value="member">Turunkan ke Member</option>
+  </select>
+
+  <button class="btn btn-primary" id="save-admin-role">
+    Simpan Perubahan
+  </button>
+
+  <p id="admin-status"></p>
+</section>
   <p style="margin-top:25px">
     <button class="btn btn-outline" id="logout-button">Log out</button>
   </p>
@@ -298,6 +322,30 @@
     window.location.replace('login.html');
   });
 })();
+document.getElementById("save-admin-role")?.addEventListener("click", async () => {
+  const user_id = document.getElementById("admin-user-id").value.trim();
+  const role = document.getElementById("admin-role").value;
+  const status = document.getElementById("admin-status");
+
+  if (!user_id) {
+    status.textContent = "Masukkan User ID terlebih dahulu.";
+    return;
+  }
+
+  status.textContent = "Menyimpan...";
+
+  const { data, error } = await window.supabaseClient.functions.invoke(
+    "manage-admin",
+    { body: { user_id, role } }
+  );
+
+  if (error || data?.error) {
+    status.textContent = "Gagal: " + (data?.error || error.message);
+    return;
+  }
+
+  status.textContent = "Berhasil! Role pengguna telah diperbarui.";
+});
 </script>
 
 </body>
