@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Supabase connection
-  const supabaseReady = import(
+  const supabaseReady = window.supabaseReady = import(
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
   ).then(({ createClient }) => {
     window.supabaseClient = createClient(
