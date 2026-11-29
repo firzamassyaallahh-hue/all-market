@@ -1,1 +1,194 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile — ALL MARKET</title><link rel="stylesheet" href="assets/css/style.css"></head><body><header class="topbar"><a class="brand" href="index.html"><span class="brand-mark">A</span> ALL MARKET</a><a class="text-link" href="index.html">← Home</a></header><main class="wrap page narrow"><span class="eyebrow">YOUR IDENTITY</span><h1>Profile</h1><section class="form-card profile-card"><div class="avatar">A</div><h2>Member profile</h2><p class="muted">Login untuk melihat dan mengelola profilmu.</p><a class="btn btn-primary full" href="login.html">Log in</a></section></main><script src="assets/js/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — ALL MARKET</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fc;color:#14213d;font-family:Arial,sans-serif}
+header{background:#101d3a;color:white;padding:18px 7%;display:flex;justify-content:space-between;align-items:center}
+header a{color:#fff;text-decoration:none;font-size:14px}
+.logo{font-weight:800;font-size:20px;letter-spacing:1px}
+main{max-width:650px;margin:45px auto;padding:0 18px}
+.card{background:white;border:1px solid #e5eaf3;border-radius:22px;padding:28px;box-shadow:0 12px 35px #10234a0d}
+.heading{margin:0 0 7px;font-size:26px}
+.sub{color:#71809a;font-size:14px;margin:0 0 25px}
+.avatar-wrap{text-align:center;margin-bottom:25px}
+.avatar{width:105px;height:105px;border-radius:50%;object-fit:cover;background:#e8efff;border:4px solid #dce8ff}
+.field{margin:17px 0}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:8px}
+input,textarea{width:100%;padding:13px 14px;border:1px solid #dce3ef;border-radius:11px;font:inherit;outline:none;background:#fbfcff}
+input:focus,textarea:focus{border-color:#2878ff;box-shadow:0 0 0 3px #2878ff18}
+textarea{resize:vertical;min-height:100px}
+.actions{display:flex;gap:10px;margin-top:24px}
+button{border:0;border-radius:11px;padding:13px 18px;font-weight:700;cursor:pointer}
+#save{background:#1769ff;color:white;flex:1}
+#edit{background:#eaf1ff;color:#1769ff;flex:1}
+button:disabled{opacity:.6;cursor:not-allowed}
+#status{font-size:13px;color:#64748b;margin-top:15px;text-align:center}
+.email{font-size:13px;color:#71809a;text-align:center;margin-top:18px}
+@media(max-width:480px){main{margin:25px auto}.card{padding:21px}.actions{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ALL MARKET</div>
+  <a href="marketplace.html">← Back to Marketplace</a>
+</header>
+
+<main>
+<section class="card">
+  <h1 class="heading">MY PROFILE</h1>
+  <p class="sub">Manage your identity in the ALL MARKET community.</p>
+
+  <div class="avatar-wrap">
+    <img id="avatarPreview" class="avatar"
+      src="https://ui-avatars.com/api/?name=User&background=e8efff&color=1769ff"
+      alt="Profile avatar">
+  </div>
+
+  <div class="field">
+    <label for="avatar">AVATAR IMAGE URL</label>
+    <input id="avatar" type="url" placeholder="https://example.com/avatar.jpg">
+  </div>
+
+  <div class="field">
+    <label for="displayName">DISPLAY NAME</label>
+    <input id="displayName" maxlength="40" placeholder="Your display name">
+  </div>
+
+  <div class="field">
+    <label for="username">USERNAME</label>
+    <input id="username" maxlength="24" placeholder="yourusername">
+  </div>
+
+  <div class="field">
+    <label for="bio">BIO</label>
+    <textarea id="bio" maxlength="160" placeholder="Tell people a little about yourself..."></textarea>
+  </div>
+
+  <div class="actions">
+    <button id="edit" type="button">EDIT PROFILE</button>
+    <button id="save" type="button">SAVE CHANGES</button>
+  </div>
+
+  <p id="status">Loading your profile...</p>
+  <p class="email" id="email"></p>
+</section>
+</main>
+
+<script src="assets/js/app.js"></script>
+<script type="module">
+const statusText = document.getElementById('status');
+const fields = ['avatar','displayName','username','bio'];
+const saveButton = document.getElementById('save');
+const editButton = document.getElementById('edit');
+
+function setEditing(enabled){
+  fields.forEach(id => document.getElementById(id).disabled = !enabled);
+  saveButton.disabled = !enabled;
+}
+
+document.getElementById('avatar').addEventListener('input', event => {
+  const url = event.target.value.trim();
+  if(url) document.getElementById('avatarPreview').src = url;
+});
+
+document.getElementById('avatarPreview').addEventListener('error', () => {
+  document.getElementById('avatarPreview').src =
+    'https://ui-avatars.com/api/?name=User&background=e8efff&color=1769ff';
+});
+
+async function startProfile(){
+  try{
+    let supabase;
+
+    for(let i=0;i<100;i++){
+      if(window.supabaseClient){
+        supabase = window.supabaseClient;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve,100));
+    }
+
+    if(!supabase) throw new Error('Koneksi Supabase belum siap. Coba refresh halaman.');
+
+    const {data:{user},error:authError} = await supabase.auth.getUser();
+    if(authError) throw authError;
+
+    if(!user){
+      window.location.href = 'login.html';
+      return;
+    }
+
+    document.getElementById('email').textContent = user.email || '';
+
+    const {data:profile,error} = await supabase
+      .from('profiles')
+      .select('username,display_name,bio,avatar_url')
+      .eq('id',user.id)
+      .maybeSingle();
+
+    if(error) throw error;
+
+    document.getElementById('displayName').value =
+      profile?.display_name || user.user_metadata?.display_name || '';
+
+    document.getElementById('username').value = profile?.username || '';
+    document.getElementById('bio').value = profile?.bio || '';
+    document.getElementById('avatar').value = profile?.avatar_url || '';
+
+    if(profile?.avatar_url){
+      document.getElementById('avatarPreview').src = profile.avatar_url;
+    }
+
+    setEditing(false);
+    statusText.textContent = 'Profile loaded successfully.';
+
+    editButton.addEventListener('click',()=>{
+      setEditing(true);
+      statusText.textContent = 'You can now edit your profile.';
+    });
+
+    saveButton.addEventListener('click',async()=>{
+      saveButton.disabled = true;
+      statusText.textContent = 'Saving your profile...';
+
+      try{
+        const displayName = document.getElementById('displayName').value.trim();
+        const username = document.getElementById('username').value.trim();
+        const bio = document.getElementById('bio').value.trim();
+        const avatarUrl = document.getElementById('avatar').value.trim();
+
+        const {error:saveError} = await supabase
+          .from('profiles')
+          .upsert({
+            id:user.id,
+            display_name:displayName,
+            username:username,
+            bio:bio,
+            avatar_url:avatarUrl
+          },{onConflict:'id'});
+
+        if(saveError) throw saveError;
+
+        setEditing(false);
+        statusText.textContent = '✓ Profile saved successfully!';
+      }catch(error){
+        statusText.textContent = 'Save failed: ' + error.message;
+        saveButton.disabled = false;
+      }
+    });
+
+  }catch(error){
+    statusText.textContent = 'Error: ' + error.message;
+  }
+}
+
+setEditing(false);
+startProfile();
+</script>
+</body>
+</html>
