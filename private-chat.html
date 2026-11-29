@@ -9,18 +9,18 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f3f6fc}
-.pc-app{height:100dvh;display:flex;flex-direction:column;background:#fff}
-.pc-head{padding:16px;background:#07152f;color:white;display:flex;align-items:center;justify-content:space-between}
+.pc-app{height:100dvh;display:flex;flex-direction:column;background:white}
+.pc-head{padding:16px;background:#07152f;color:white}
 .pc-head small{display:block;color:#a9c4ef;margin-top:4px}
 .pc-layout{flex:1;min-height:0;display:flex}
 .pc-sidebar{width:320px;border-right:1px solid #e5eaf2;display:flex;flex-direction:column}
 .pc-search{padding:13px}
 .pc-search input{width:100%;padding:12px;border:1px solid #dce4f0;border-radius:12px}
 .pc-users{flex:1;overflow-y:auto}
-.pc-user{width:100%;padding:14px;text-align:left;border:0;border-bottom:1px solid #edf0f5;background:white;cursor:pointer}
-.pc-user:hover{background:#f0f6ff}
+.pc-user{width:100%;padding:14px;text-align:left;border:0;border-bottom:1px solid #edf0f5;background:white}
 .pc-user b{display:block;color:#142746}
 .pc-user small{color:#8290a5}
+.pc-user:active{background:#eaf2ff}
 .pc-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .pc-empty{margin:auto;text-align:center;padding:25px;color:#718096}
 .pc-chat-head{padding:13px 16px;border-bottom:1px solid #e5eaf2;font-weight:800;color:#183052}
@@ -32,41 +32,35 @@ body{margin:0;background:#f3f6fc}
 .pc-compose input{flex:1;min-width:0;padding:12px 15px;border:1px solid #dce4f0;border-radius:25px}
 .pc-compose button{border:0;border-radius:25px;background:#1263d6;color:white;padding:0 20px;font-weight:800}
 .pc-compose button:disabled{opacity:.5}
-.pc-new{padding:12px 14px;background:#1263d6;color:white;border:0;border-radius:12px;font-weight:800;width:100%}
+.pc-back{display:none;border:0;background:none;color:#1263d6;font-weight:800;margin-right:8px}
 @media(max-width:650px){
  .pc-sidebar{width:100%;border:0}
  .pc-main{display:none}
  .pc-app.chat-open .pc-sidebar{display:none}
  .pc-app.chat-open .pc-main{display:flex}
- .pc-back{display:inline-block!important}
+ .pc-back{display:inline-block}
 }
-.pc-back{display:none;border:0;background:none;color:#1263d6;font-weight:800;margin-right:8px}
 </style>
 </head>
 <body>
 <div class="pc-app" id="pcApp">
 <header class="pc-head">
-<div><b>💬 ALL MARKET Private Chat</b><small>Private conversations</small></div>
-<a href="index.html" style="color:white;text-decoration:none">Home</a>
+<b>💬 ALL MARKET Private Chat</b>
+<small>Private conversations</small>
 </header>
-
 <div class="pc-layout">
 <aside class="pc-sidebar">
 <div class="pc-search">
-<input id="pcSearch" placeholder="Cari username atau nama...">
-<div style="height:10px"></div>
-<button class="pc-new" id="pcFind">Cari pengguna</button>
+<input id="pcSearch" placeholder="Cari nama atau username...">
 </div>
-<div class="pc-users" id="pcUsers"></div>
+<div class="pc-users" id="pcUsers">Memuat pengguna...</div>
 </aside>
-
 <section class="pc-main">
 <div class="pc-chat-head" id="pcChatHead">
-<button class="pc-back" id="pcBack">← Kembali</button>
 Pilih percakapan
 </div>
 <div class="pc-messages" id="pcMessages">
-<div class="pc-empty">Pilih pengguna untuk memulai percakapan privat.</div>
+<div class="pc-empty">Pilih pengguna untuk memulai chat privat.</div>
 </div>
 <form class="pc-compose" id="pcForm">
 <input id="pcInput" maxlength="3000" placeholder="Tulis pesan..." disabled>
@@ -79,104 +73,149 @@ Pilih percakapan
 <script src="assets/js/app.js"></script>
 <script>
 (async function(){
- const db=await window.supabaseReady;
  const app=document.getElementById('pcApp');
  const usersBox=document.getElementById('pcUsers');
  const search=document.getElementById('pcSearch');
- const find=document.getElementById('pcFind');
  const messages=document.getElementById('pcMessages');
  const head=document.getElementById('pcChatHead');
  const form=document.getElementById('pcForm');
  const input=document.getElementById('pcInput');
  const send=document.getElementById('pcSend');
- let me=null,active=null,channel=null,people=[];
 
- const {data:{user}}=await db.auth.getUser();
- me=user;
- if(!me){
-  usersBox.innerHTML='<p style="padding:15px">Login terlebih dahulu untuk menggunakan Private Chat.</p>';
-  find.disabled=true;
-  return;
- }
+ try {
+  if(document.readyState==='loading'){
+   await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  }
 
- function safe(v){
-  return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- }
+  const db=await window.supabaseReady;
+  if(!db) throw new Error('Koneksi Supabase tidak tersedia.');
 
- async function loadUsers(){
-  const {data,error}=await db.from('profiles')
-   .select('id,username,display_name')
-   .neq('id',me.id)
-   .limit(100);
-  if(error){usersBox.textContent=error.message;return}
-  people=data||[];
-  renderUsers();
- }
+  const {data:{user},error:authError}=await db.auth.getUser();
+  if(authError) throw authError;
+  if(!user){
+   usersBox.textContent='Login terlebih dahulu untuk memakai Private Chat.';
+   return;
+  }
 
- function renderUsers(){
-  const q=search.value.trim().toLowerCase();
-  const filtered=people.filter(p=>
-   (p.display_name||'').toLowerCase().includes(q)||
-   (p.username||'').toLowerCase().includes(q)
-  );
-  usersBox.innerHTML='';
-  filtered.forEach(p=>{
-   const button=document.createElement('button');
-   button.className='pc-user';
-   button.innerHTML='<b>'+safe(p.display_name||p.username||'Member')+'</b><small>@'+safe(p.username||'user')+'</small>';
-   button.onclick=()=>openChat(p);
-   usersBox.appendChild(button);
+  const me=user;
+  let people=[];
+  let active=null;
+  let channel=null;
+
+  function safe(v){
+   return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderUsers(){
+   const q=search.value.trim().toLowerCase();
+   const filtered=people.filter(p=>
+    (p.display_name||'').toLowerCase().includes(q)||
+    (p.username||'').toLowerCase().includes(q)
+   );
+   usersBox.innerHTML='';
+   filtered.forEach(p=>{
+    const button=document.createElement('button');
+    button.className='pc-user';
+    button.innerHTML='<b>'+safe(p.display_name||p.username||'Member')+'</b><small>@'+safe(p.username||'user')+'</small>';
+    button.onclick=()=>openChat(p);
+    usersBox.appendChild(button);
+   });
+   if(!filtered.length) usersBox.textContent='Belum ada pengguna lain yang ditemukan.';
+  }
+
+  async function loadUsers(){
+   const {data,error}=await db.from('profiles')
+    .select('id,username,display_name')
+    .neq('id',me.id)
+    .limit(100);
+   if(error){
+    usersBox.textContent='Gagal memuat pengguna: '+error.message;
+    return;
+   }
+   people=data||[];
+   renderUsers();
+  }
+
+  function renderMessage(msg){
+   const div=document.createElement('div');
+   div.className='pc-bubble'+(msg.sender_id===me.id?' mine':'');
+   div.innerHTML=safe(msg.content)+'<small>'+new Date(msg.created_at).toLocaleString('id-ID')+'</small>';
+   messages.appendChild(div);
+   messages.scrollTop=messages.scrollHeight;
+  }
+
+  async function openChat(person){
+   const {data:conversationId,error}=await db.rpc(
+    'start_private_conversation',
+    {target_user:person.id}
+   );
+   if(error){alert(error.message);return;}
+
+   active=conversationId;
+   app.classList.add('chat-open');
+   head.innerHTML='<button class="pc-back" id="pcBack">← Kembali</button>'+safe(person.display_name||person.username||'Member');
+   document.getElementById('pcBack').onclick=()=>app.classList.remove('chat-open');
+
+   input.disabled=false;
+   send.disabled=false;
+   messages.innerHTML='<div class="pc-empty">Memuat pesan...</div>';
+
+   if(channel) await db.removeChannel(channel);
+
+   const {data,error:readError}=await db.from('private_messages')
+    .select('*')
+    .eq('conversation_id',active)
+    .order('created_at',{ascending:true})
+    .limit(100);
+
+   if(readError){
+    messages.textContent='Gagal memuat pesan: '+readError.message;
+    return;
+   }
+
+   messages.innerHTML='';
+   (data||[]).forEach(renderMessage);
+
+   channel=db.channel('private-'+active)
+    .on('postgres_changes',{
+     event:'INSERT',
+     schema:'public',
+     table:'private_messages',
+     filter:'conversation_id=eq.'+active
+    },payload=>renderMessage(payload.new))
+    .subscribe();
+  }
+
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   const content=input.value.trim();
+   if(!content||!active)return;
+
+   input.disabled=true;
+   send.disabled=true;
+
+   const {error}=await db.from('private_messages').insert({
+    conversation_id:active,
+    sender_id:me.id,
+    content
+   });
+
+   input.disabled=false;
+   send.disabled=false;
+
+   if(error){
+    alert('Pesan gagal dikirim: '+error.message);
+    return;
+   }
+   input.value='';
   });
-  if(!filtered.length) usersBox.innerHTML='<p style="padding:15px;color:#8290a5">Pengguna tidak ditemukan.</p>';
+
+  search.addEventListener('input',renderUsers);
+  await loadUsers();
+
+ } catch(error){
+  usersBox.textContent='Error: '+error.message;
  }
-
- async function openChat(person){
-  const {data:conversationId,error}=await db.rpc('start_private_conversation',{target_user:person.id});
-  if(error){alert(error.message);return}
-  active=conversationId;
-  app.classList.add('chat-open');
-  head.querySelector('span')?.remove();
-  head.innerHTML='<button class="pc-back" id="pcBack">← Kembali</button>'+safe(person.display_name||person.username||'Member');
-  document.getElementById('pcBack').onclick=()=>app.classList.remove('chat-open');
-  input.disabled=false;send.disabled=false;
-  messages.innerHTML='<div class="pc-empty">Memuat pesan...</div>';
-  if(channel) await db.removeChannel(channel);
-  const {data,error:readError}=await db.from('private_messages')
-   .select('*').eq('conversation_id',active)
-   .order('created_at',{ascending:true}).limit(100);
-  if(readError){messages.textContent=readError.message;return}
-  messages.innerHTML='';
-  (data||[]).forEach(renderMessage);
-  channel=db.channel('private-'+active)
-   .on('postgres_changes',{event:'INSERT',schema:'public',table:'private_messages',filter:'conversation_id=eq.'+active},payload=>{
-    renderMessage(payload.new);
-   }).subscribe();
- }
-
- function renderMessage(msg){
-  const div=document.createElement('div');
-  div.className='pc-bubble'+(msg.sender_id===me.id?' mine':'');
-  div.innerHTML=safe(msg.content)+'<small>'+new Date(msg.created_at).toLocaleString('id-ID')+'</small>';
-  messages.appendChild(div);
-  messages.scrollTop=messages.scrollHeight;
- }
-
- form.addEventListener('submit',async e=>{
-  e.preventDefault();
-  const content=input.value.trim();
-  if(!content||!active)return;
-  input.disabled=true;send.disabled=true;
-  const {error}=await db.from('private_messages').insert({
-   conversation_id:active,sender_id:me.id,content
-  });
-  input.disabled=false;send.disabled=false;
-  if(error){alert(error.message);return}
-  input.value='';
- });
-
- find.onclick=loadUsers;
- search.addEventListener('input',renderUsers);
- await loadUsers();
 })();
 </script>
 </body>
