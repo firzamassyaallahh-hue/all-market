@@ -158,13 +158,12 @@
   <h2>Admin Management</h2>
   <p>Kelola akses Admin dan Member.</p>
 
-  <input
-    type="text"
-    id="admin-user-id"
-    placeholder="Masukkan User ID"
-    style="width:100%;padding:12px;margin:12px 0"
-  >
-
+<select
+  id="admin-user-id"
+  style="width:100%;padding:12px;margin:12px 0"
+>
+  <option value="">Memuat daftar pengguna...</option>
+</select>
   <select
     id="admin-role"
     style="width:100%;padding:12px;margin-bottom:12px"
@@ -303,7 +302,21 @@
 
     members = profileData || [];
     renderMembers();
+const adminUserSelect = document.getElementById('admin-user-id');
 
+if (adminUserSelect) {
+  adminUserSelect.innerHTML = '<option value="">Pilih pengguna...</option>';
+
+  members.forEach(member => {
+    const option = document.createElement('option');
+    option.value = member.id;
+    option.textContent =
+      (member.display_name || member.username || 'Unnamed member') +
+      ' (@' + (member.username || 'no-username') + ')';
+
+    adminUserSelect.appendChild(option);
+  });
+  }
     search.addEventListener('input', renderMembers);
 
   } catch (error) {
