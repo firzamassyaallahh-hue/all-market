@@ -9,26 +9,28 @@
 *{box-sizing:border-box}
 body{margin:0;background:#f4f7fc;color:#14213d;font-family:Arial,sans-serif}
 header{background:#101d3a;color:white;padding:18px 7%;display:flex;justify-content:space-between;align-items:center}
-header a{color:#fff;text-decoration:none;font-size:14px}
+header a{color:white;text-decoration:none;font-size:14px}
 .logo{font-weight:800;font-size:20px;letter-spacing:1px}
 main{max-width:650px;margin:45px auto;padding:0 18px}
 .card{background:white;border:1px solid #e5eaf3;border-radius:22px;padding:28px;box-shadow:0 12px 35px #10234a0d}
 .heading{margin:0 0 7px;font-size:26px}
 .sub{color:#71809a;font-size:14px;margin:0 0 25px}
 .avatar-wrap{text-align:center;margin-bottom:25px}
-.avatar{width:105px;height:105px;border-radius:50%;object-fit:cover;background:#e8efff;border:4px solid #dce8ff}
+.avatar{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#e8efff;border:4px solid #dce8ff}
 .field{margin:17px 0}
 label{display:block;font-size:13px;font-weight:700;margin-bottom:8px}
 input,textarea{width:100%;padding:13px 14px;border:1px solid #dce3ef;border-radius:11px;font:inherit;outline:none;background:#fbfcff}
-input:focus,textarea:focus{border-color:#2878ff;box-shadow:0 0 0 3px #2878ff18}
+input:focus,textarea:focus{border-color:#2878ff}
 textarea{resize:vertical;min-height:100px}
 .actions{display:flex;gap:10px;margin-top:24px}
 button{border:0;border-radius:11px;padding:13px 18px;font-weight:700;cursor:pointer}
 #save{background:#1769ff;color:white;flex:1}
 #edit{background:#eaf1ff;color:#1769ff;flex:1}
+#upload{background:#101d3a;color:white;width:100%;margin-top:10px}
 button:disabled{opacity:.6;cursor:not-allowed}
 #status{font-size:13px;color:#64748b;margin-top:15px;text-align:center}
 .email{font-size:13px;color:#71809a;text-align:center;margin-top:18px}
+.hint{font-size:12px;color:#71809a;margin-top:7px}
 @media(max-width:480px){main{margin:25px auto}.card{padding:21px}.actions{flex-direction:column}}
 </style>
 </head>
@@ -50,8 +52,10 @@ button:disabled{opacity:.6;cursor:not-allowed}
   </div>
 
   <div class="field">
-    <label for="avatar">AVATAR IMAGE URL</label>
-    <input id="avatar" type="url" placeholder="https://example.com/avatar.jpg">
+    <label for="avatarFile">PROFILE PHOTO</label>
+    <input id="avatarFile" type="file" accept="image/*">
+    <p class="hint">Pilih foto dari galeri. Maksimal 2 MB.</p>
+    <button id="upload" type="button">UPLOAD PHOTO</button>
   </div>
 
   <div class="field">
@@ -82,29 +86,23 @@ button:disabled{opacity:.6;cursor:not-allowed}
 <script src="assets/js/app.js"></script>
 <script type="module">
 const statusText = document.getElementById('status');
-const fields = ['avatar','displayName','username','bio'];
+const fields = ['displayName','username','bio'];
 const saveButton = document.getElementById('save');
 const editButton = document.getElementById('edit');
+const uploadButton = document.getElementById('upload');
+const avatarFile = document.getElementById('avatarFile');
+const avatarPreview = document.getElementById('avatarPreview');
+
+let supabase;
+let currentUser;
 
 function setEditing(enabled){
   fields.forEach(id => document.getElementById(id).disabled = !enabled);
   saveButton.disabled = !enabled;
 }
 
-document.getElementById('avatar').addEventListener('input', event => {
-  const url = event.target.value.trim();
-  if(url) document.getElementById('avatarPreview').src = url;
-});
-
-document.getElementById('avatarPreview').addEventListener('error', () => {
-  document.getElementById('avatarPreview').src =
-    'https://ui-avatars.com/api/?name=User&background=e8efff&color=1769ff';
-});
-
 async function startProfile(){
   try{
-    let supabase;
-
     for(let i=0;i<100;i++){
       if(window.supabaseClient){
         supabase = window.supabaseClient;
@@ -123,6 +121,7 @@ async function startProfile(){
       return;
     }
 
+    currentUser = user;
     document.getElementById('email').textContent = user.email || '';
 
     const {data:profile,error} = await supabase
@@ -138,54 +137,113 @@ async function startProfile(){
 
     document.getElementById('username').value = profile?.username || '';
     document.getElementById('bio').value = profile?.bio || '';
-    document.getElementById('avatar').value = profile?.avatar_url || '';
 
     if(profile?.avatar_url){
-      document.getElementById('avatarPreview').src = profile.avatar_url;
+      avatarPreview.src = profile.avatar_url;
     }
 
     setEditing(false);
     statusText.textContent = 'Profile loaded successfully.';
 
-    editButton.addEventListener('click',()=>{
-      setEditing(true);
-      statusText.textContent = 'You can now edit your profile.';
-    });
-
-    saveButton.addEventListener('click',async()=>{
-      saveButton.disabled = true;
-      statusText.textContent = 'Saving your profile...';
-
-      try{
-        const displayName = document.getElementById('displayName').value.trim();
-        const username = document.getElementById('username').value.trim();
-        const bio = document.getElementById('bio').value.trim();
-        const avatarUrl = document.getElementById('avatar').value.trim();
-
-        const {error:saveError} = await supabase
-          .from('profiles')
-          .upsert({
-            id:user.id,
-            display_name:displayName,
-            username:username,
-            bio:bio,
-            avatar_url:avatarUrl
-          },{onConflict:'id'});
-
-        if(saveError) throw saveError;
-
-        setEditing(false);
-        statusText.textContent = '✓ Profile saved successfully!';
-      }catch(error){
-        statusText.textContent = 'Save failed: ' + error.message;
-        saveButton.disabled = false;
-      }
-    });
-
   }catch(error){
     statusText.textContent = 'Error: ' + error.message;
   }
 }
+
+editButton.addEventListener('click',()=>{
+  setEditing(true);
+  statusText.textContent = 'You can now edit your profile.';
+});
+
+saveButton.addEventListener('click',async()=>{
+  if(!supabase || !currentUser) return;
+
+  saveButton.disabled = true;
+  statusText.textContent = 'Saving your profile...';
+
+  try{
+    const {error} = await supabase
+      .from('profiles')
+      .upsert({
+        id:currentUser.id,
+        display_name:document.getElementById('displayName').value.trim(),
+        username:document.getElementById('username').value.trim(),
+        bio:document.getElementById('bio').value.trim()
+      },{onConflict:'id'});
+
+    if(error) throw error;
+
+    setEditing(false);
+    statusText.textContent = '✓ Profile saved successfully!';
+  }catch(error){
+    statusText.textContent = 'Save failed: ' + error.message;
+    saveButton.disabled = false;
+  }
+});
+
+uploadButton.addEventListener('click',async()=>{
+  if(!supabase || !currentUser) return;
+
+  const file = avatarFile.files[0];
+
+  if(!file){
+    statusText.textContent = 'Pilih foto dari galeri terlebih dahulu.';
+    return;
+  }
+
+  if(!file.type.startsWith('image/')){
+    statusText.textContent = 'File harus berupa gambar.';
+    return;
+  }
+
+  if(file.size > 2 * 1024 * 1024){
+    statusText.textContent = 'Ukuran foto maksimal 2 MB.';
+    return;
+  }
+
+  uploadButton.disabled = true;
+  statusText.textContent = 'Mengunggah foto...';
+
+  try{
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const filePath = currentUser.id + '/' + Date.now() + '-' + safeName;
+
+    const {error:uploadError} = await supabase.storage
+      .from('avatars')
+      .upload(filePath,file,{
+        upsert:false,
+        contentType:file.type
+      });
+
+    if(uploadError) throw uploadError;
+
+    const {data} = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filePath);
+
+    const publicUrl = data.publicUrl;
+
+    const {error:profileError} = await supabase
+      .from('profiles')
+      .update({avatar_url:publicUrl})
+      .eq('id',currentUser.id);
+
+    if(profileError) throw profileError;
+
+    avatarPreview.src = publicUrl;
+    avatarFile.value = '';
+    statusText.textContent = '✓ Profile photo uploaded successfully!';
+
+  }catch(error){
+    statusText.textContent = 'Upload failed: ' + error.message;
+  }finally{
+    uploadButton.disabled = false;
+  }
+});
+
+avatarPreview.addEventListener('error',()=>{
+  avatarPreview.src = 'https://ui-avatars.com/api/?name=User&background=e8efff&color=1769ff';
+});
 
 setEditing(false);
 startProfile();
