@@ -33,6 +33,57 @@
     .owner-card p { color: #64748b; }
     .owner-status { color: #087b49; font-weight: bold; }
     .owner-hidden { display: none !important; }
+
+    .members-section {
+      background: white;
+      border: 1px solid #e5eaf2;
+      border-radius: 18px;
+      padding: 22px;
+      margin-top: 22px;
+      color: #10213d;
+    }
+    .members-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .members-search {
+      width: 100%;
+      max-width: 330px;
+      padding: 12px 15px;
+      border: 1px solid #dce4ef;
+      border-radius: 10px;
+      font: inherit;
+    }
+    .member-list { display: grid; gap: 12px; margin-top: 20px; }
+    .member-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border: 1px solid #e8edf5;
+      border-radius: 13px;
+      min-width: 0;
+    }
+    .member-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #eaf2ff;
+      flex-shrink: 0;
+    }
+    .member-info { min-width: 0; }
+    .member-info strong, .member-info small {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    .member-info small { color: #64748b; margin-top: 4px; }
+    .member-bio { color: #64748b; font-size: 13px; margin-top: 5px; }
+    .member-empty { color: #64748b; padding: 15px 0; }
+    .member-count { color: #64748b; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -85,6 +136,24 @@
       <span class="owner-status">Access active</span>
     </section>
   </div>
+
+  <section class="members-section">
+    <div class="members-header">
+      <div>
+        <h2>👥 Member Management</h2>
+        <p class="member-count" id="member-count">Loading members...</p>
+      </div>
+      <input
+        class="members-search"
+        id="member-search"
+        type="search"
+        placeholder="Search username or display name..."
+      >
+    </div>
+    <div class="member-list" id="member-list">
+      <p class="member-empty">Loading member data...</p>
+    </div>
+  </section>
 
   <p style="margin-top:25px">
     <button class="btn btn-outline" id="logout-button">Log out</button>
@@ -141,9 +210,80 @@
     loading.classList.add('owner-hidden');
     content.classList.remove('owner-hidden');
 
+    const list = document.getElementById('member-list');
+    const count = document.getElementById('member-count');
+    const search = document.getElementById('member-search');
+
+    let members = [];
+
+    function renderMembers() {
+      const query = search.value.trim().toLowerCase();
+
+      const filtered = members.filter(member =>
+        (member.username || '').toLowerCase().includes(query) ||
+        (member.display_name || '').toLowerCase().includes(query)
+      );
+
+      count.textContent = `${members.length} registered profile(s) · ${filtered.length} shown`;
+      list.replaceChildren();
+
+      if (!filtered.length) {
+        const empty = document.createElement('p');
+        empty.className = 'member-empty';
+        empty.textContent = members.length
+          ? 'No matching members found.'
+          : 'No member profiles found yet.';
+        list.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(member => {
+        const item = document.createElement('article');
+        item.className = 'member-item';
+
+        const avatar = document.createElement('img');
+        avatar.className = 'member-avatar';
+        avatar.alt = '';
+        avatar.src = member.avatar_url || 'https://placehold.co/96x96/eaf2ff/1265d8?text=AM';
+
+        const info = document.createElement('div');
+        info.className = 'member-info';
+
+        const name = document.createElement('strong');
+        name.textContent = member.display_name || member.username || 'Unnamed member';
+
+        const username = document.createElement('small');
+        username.textContent = '@' + (member.username || 'no-username');
+
+        const bio = document.createElement('div');
+        bio.className = 'member-bio';
+        bio.textContent = member.bio || 'No bio added';
+
+        const joined = document.createElement('small');
+        joined.textContent = member.created_at
+          ? 'Joined: ' + new Date(member.created_at).toLocaleDateString('id-ID')
+          : 'Join date unavailable';
+
+        info.append(name, username, bio, joined);
+        item.append(avatar, info);
+        list.appendChild(item);
+      });
+    }
+
+    const { data: profileData, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, username, display_name, avatar_url, bio, created_at')
+      .order('created_at', { ascending: false });
+
+    if (profileError) throw profileError;
+
+    members = profileData || [];
+    renderMembers();
+
+    search.addEventListener('input', renderMembers);
+
   } catch (error) {
-    loading.innerHTML =
-      '<h2>Unable to verify access</h2><p></p><a href="marketplace.html">Back to Marketplace</a>';
+    loading.innerHTML = '<h2>Unable to load Owner Center</h2><p></p><a href="marketplace.html">Back to Marketplace</a>';
     loading.querySelector('p').textContent = error.message;
   }
 
